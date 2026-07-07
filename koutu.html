@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>交通費テキスト抽出</title>
+    <style>
+        :root { --accent: #2c3e50; --bg: #f5f6fa; }
+        body { font-family: sans-serif; background: var(--bg); padding: 20px; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .entry { border: 1px solid #ccc; padding: 15px; margin-bottom: 15px; border-radius: 6px; position: relative; }
+        .del-btn { position: absolute; top: 10px; right: 10px; background: #e74c3c; color: white; border: none; cursor: pointer; padding: 2px 8px; border-radius: 3px; font-size: 11px; }
+        
+        label { display: block; font-size: 12px; font-weight: bold; margin: 8px 0 4px; color: #666; }
+        input { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        
+        .list-area { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 5px; }
+        .item-box { display: flex; align-items: center; gap: 3px; background: #eee; padding: 3px 6px; border-radius: 3px; }
+        .small-input { width: 100px; border: 1px solid #ccc; padding: 4px; }
+        
+        .btn-add-sub { background: #7f8c8d; color: white; border: none; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 11px; }
+        .price-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+        .controls { display: flex; gap: 10px; margin-top: 20px; }
+        .main-btn { flex: 1; padding: 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 14px; }
+        .btn-row { background: #34495e; color: white; }
+        .btn-copy { background: #27ae60; color: white; }
+        
+        #toast { visibility: hidden; min-width: 150px; background: #333; color: #fff; text-align: center; border-radius: 5px; padding: 10px; position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); }
+        #toast.show { visibility: visible; animation: fade 2.5s; }
+        @keyframes fade { 0%, 100% { opacity: 0; } 10%, 90% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="entry-list">
+        <div class="entry">
+            <button class="del-btn" onclick="this.parentElement.remove()">削除</button>
+            
+            <label>使用線路（複数ある場合は追加）</label>
+            <div class="list-area line-container">
+                <div class="item-box"><input type="text" class="small-input line-val" placeholder="例：丸ノ内線"></div>
+                <button class="btn-add-sub" onclick="addItem(this, 'line')">＋線路</button>
+            </div>
+
+            <label>区間（駅名を順に追加）</label>
+            <div class="list-area station-container">
+                <div class="item-box"><input type="text" class="small-input station-val" placeholder="駅名"></div>
+                <span>⇒</span>
+                <div class="item-box"><input type="text" class="small-input station-val" placeholder="駅名"></div>
+                <button class="btn-add-sub" onclick="addItem(this, 'station')">＋駅</button>
+            </div>
+
+            <div class="price-grid">
+                <div>
+                    <label>片道(IC)</label>
+                    <input type="number" class="p-one" oninput="calc(this)">
+                </div>
+                <div>
+                    <label>往復</label>
+                    <input type="number" class="p-round" readonly>
+                </div>
+                <div>
+                    <label>定期代</label>
+                    <input type="number" class="p-teiki">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="main-btn btn-row" onclick="addEntry()">＋ 明細を追加</button>
+        <button class="main-btn btn-copy" onclick="copyText()">テキストをコピー</button>
+    </div>
+</div>
+
+<div id="toast">コピーしました！</div>
+
+<script>
+    function addItem(btn, type) {
+        const parent = btn.parentElement;
+        if(type === 'station') {
+            const arrow = document.createElement('span');
+            arrow.innerText = '⇒';
+            parent.insertBefore(arrow, btn);
+        }
+        const div = document.createElement('div');
+        div.className = 'item-box';
+        div.innerHTML = `<input type="text" class="small-input ${type}-val"><button onclick="removeSubItem(this)" style="border:none;background:none;cursor:pointer;color:#999">×</button>`;
+        parent.insertBefore(div, btn);
+    }
+
+    function removeSubItem(btn) {
+        const box = btn.parentElement;
+        if(box.previousElementSibling && box.previousElementSibling.tagName === 'SPAN') box.previousElementSibling.remove();
+        box.remove();
+    }
+
+    function addEntry() {
+        const list = document.getElementById('entry-list');
+        const clone = document.querySelector('.entry').cloneNode(true);
+        clone.querySelectorAll('input').forEach(i => i.value = '');
+        list.appendChild(clone);
+    }
+
+    function calc(el) {
+        const entry = el.closest('.entry');
+        const one = parseInt(el.value) || 0;
+        entry.querySelector('.p-round').value = one * 2;
+    }
+
+    function copyText() {
+        let result = "";
+        document.querySelectorAll('.entry').forEach(entry => {
+            const lines = Array.from(entry.querySelectorAll('.line-val')).map(i => i.value).filter(v => v).join('/');
+            const stations = Array.from(entry.querySelectorAll('.station-val')).map(i => i.value).filter(v => v).join('⇒');
+            const one = (entry.querySelector('.p-one').value || 0);
+            const round = (entry.querySelector('.p-round').value || 0);
+            const teiki = (entry.querySelector('.p-teiki').value || 0);
+
+            result += `使用線路：${lines}\n`;
+            result += `${stations}\n`;
+            result += `片道(IC)：${Number(one).toLocaleString()}円\n`;
+            result += `往復：${Number(round).toLocaleString()}円\n`;
+            result += `定期：${Number(teiki).toLocaleString()}円\n\n`;
+        });
+
+        navigator.clipboard.writeText(result.trim()).then(() => {
+            const t = document.getElementById('toast');
+            t.className = "show";
+            setTimeout(() => t.className = "", 2500);
+        });
+    }
+</script>
+</body>
+</html>
